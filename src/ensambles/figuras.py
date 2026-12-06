@@ -130,13 +130,17 @@ class FigurasEnsambles:
         nombre = f"{mejor['embedding']}_{mejor['algoritmo']}_{mejor['busqueda']}"
         cm = pd.read_csv(dir_dataset(dataset) / "confusion" / f"{nombre}_confusion.csv").values
         fig, ax = plt.subplots(figsize=(6, 5.2))
-        im = ax.imshow(cm, cmap=AZULES, interpolation="nearest")
+        from matplotlib.colors import PowerNorm
+
+        # Escala de potencia: deja ver los errores aislados junto a la diagonal.
+        im = ax.imshow(cm, cmap=AZULES, interpolation="nearest",
+                       norm=PowerNorm(gamma=0.4, vmin=0, vmax=max(int(cm.max()), 1)))
         ax.set_xlabel("ID predicho")
         ax.set_ylabel("ID real")
         paso = 5 if cm.shape[0] > 20 else 2
         ax.set_xticks(range(0, cm.shape[0], paso))
         ax.set_yticks(range(0, cm.shape[0], paso))
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="Fotografías de TEST")
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="Fotografías de TEST (escala de potencia)")
         ax.set_title(
             f"{dataset} · {mejor['embedding']} + {NOMBRES_ALGORITMOS[mejor['algoritmo']]}"
             f" ({mejor['busqueda']})\nacc={mejor['accuracy_test']:.3f}  "
