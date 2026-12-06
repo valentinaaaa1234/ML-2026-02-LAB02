@@ -14,14 +14,14 @@ La pregunta de trabajo es si una fotografía nueva corresponde a una identidad y
 No use `pip install` ni `requirements.txt`. El entorno oficial es `environment.yml`.
 
 ```bash
-conda env create -f environment.yml
-conda activate lab-embeddings-faciales
+conda env create -f env/environment.yml
+conda activate lab02-ml-2026-2
 ```
 
 Para recrearlo:
 
 ```bash
-conda env update -f environment.yml --prune
+conda env update -f env/environment.yml --prune
 ```
 
 Los valores por defecto (semilla 42, 25 % de prueba, caché en `data/cache`) alcanzan para ejecutar el laboratorio. Si quiere cambiarlos:
@@ -61,7 +61,44 @@ Salida esperada al cargar Olivetti: `X (400, 4096)`, train `(300, 4096)`, test `
 
 Si ejecuta una etapa pendiente, el programa imprime una pista y **no falla en silencio**. Cuando Fisherfaces deje de lanzar `EtapaPendienteAlumno`, el mismo bucle lo evalúa con SVM, k-NN y árbol. Cuando `CargadorLFW.cargar` devuelva un `ConjuntoRostros`, `python main.py lfw` reutiliza ese protocolo.
 
-## Protocolo
+## LAB 03 · Ensambles y búsqueda de hiperparámetros
+
+Sobre las mismas bases y el mismo split del LAB 02 (75/25 estratificado, semilla 42), se comparan **Random Forest**, **AdaBoost** y **Gradient Boosting** sobre tres embeddings fijos, y dos estrategias de búsqueda: **GridSearchCV** (12 candidatos) y **RandomizedSearchCV** (6 candidatos del mismo espacio).
+
+```bash
+python main.py ensambles                    # 18 búsquedas en Olivetti + 18 en LFW
+python main.py ensambles --dataset olivetti # solo una base
+python main.py figuras_ensambles            # rehace las figuras desde el CSV
+```
+
+### Protocolo
+
+| Elemento | Configuración |
+| --- | --- |
+| Representaciones (fijas) | PCA(20, `svd_solver="full"`) · LDA(min(20, C−1), `solver="svd"`) · Fisherfaces = PCA(100) → LDA(min(20, C−1)) |
+| Random Forest | `n_estimators` {100, 200} × `max_depth` {10, 20, None} × `min_samples_leaf` {1, 2}; fijos `bootstrap=True`, `max_features="sqrt"` |
+| AdaBoost | `n_estimators` {100, 200} × `learning_rate` {0.05, 0.1, 1.0} × `estimator__max_depth` {1, 2}; base `DecisionTreeClassifier` |
+| Gradient Boosting | `n_estimators` {50, 100} × `learning_rate` {0.05, 0.1} × `max_depth` {1, 2, 3}; `loss="log_loss"`, `subsample=1.0` |
+| Validación | `StratifiedKFold(3, shuffle=True, random_state=42)` sobre TRAIN, mismos folds para las 18 búsquedas |
+| Selección | `scoring={"f1_macro", "accuracy"}`, `refit="f1_macro"`, `n_jobs=1`, `random_state=42` |
+| Sin fuga | La búsqueda recibe **píxeles** y un `Pipeline(embedding, clasificador)`: el embedding se reaprende en cada fold. TEST se consulta solo al terminar las 18 búsquedas. |
+
+### Salidas
+
+```
+data/resultados/lab03/resumen_busquedas.csv          una fila por dataset × embedding × algoritmo × búsqueda
+data/resultados/lab03/<base>/cv_results/*.csv        cv_results_ completos de cada búsqueda
+data/resultados/lab03/<base>/confusion/*.csv         matriz de confusión en TEST
+data/resultados/lab03/<base>/por_identidad/*.csv     precisión, recall y F1 por identidad
+data/resultados/lab03/<base>/split_y_folds.json      índices TRAIN/TEST y de los 3 folds
+data/resultados/lab03/<base>/entorno.json            equipo y versiones
+data/modelos/lab03/*.joblib                          pipeline ganador reajustado (no se sube a Git)
+figuras/lab03/*.png                                  calidad, costo, confusión y F1 por identidad
+```
+
+El código está en `src/ensambles/`: `espacios.py` (representaciones, ensambles y espacios), `busqueda.py` (`ExperimentoEnsambles`), `figuras.py` y `rutas.py`. La interfaz Streamlit todavía corresponde al LAB 02.
+
+## Protocolo (LAB 02)
 
 - Semilla `42` y `test_size=0.25`, con `stratify=y`.
 - Dimensiones informadas: `d = 10, 20, 30`. LDA queda acotada a `C − 1`.

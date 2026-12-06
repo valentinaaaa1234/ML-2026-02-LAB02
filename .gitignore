@@ -26,8 +26,10 @@ data/modelos/*
 !data/modelos/.gitkeep
 data/resultados/*
 !data/resultados/.gitkeep
+!data/resultados/lab03/
 figuras/*
 !figuras/.gitkeep
+!figuras/lab03/
 
 # Material docente local (no subir a GitHub)
 docs/
